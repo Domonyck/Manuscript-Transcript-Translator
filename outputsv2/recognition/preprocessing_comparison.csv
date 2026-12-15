@@ -1,5 +1,5 @@
 Preprocessing,Variant,CER %,WER %,OCR time (s),Language,Page PSM,OCR scale
-Original processing,binarized,14.44,50.25,3.752,spa,3,2
-Revised processing,binarized,8.37,31.34,1.744,spa,3,2
-Original processing,grayscale,7.38,27.36,3.008,spa,3,2
-Revised processing,grayscale,3.53,15.42,10.748,spa,3,2
+Original processing,binarized,14.44,50.25,1.294,spa,3,2
+Revised processing,binarized,8.37,31.34,1.272,spa,3,2
+Original processing,grayscale,7.38,27.36,1.491,spa,3,2
+Revised processing,grayscale,3.53,15.42,1.372,spa,3,2
