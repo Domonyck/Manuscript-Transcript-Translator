@@ -1,0 +1,200 @@
+% CSEC.303 Digital Image Processing. Place at the repository root on commit
+% a9bf96392bb0e5f6608dfc78e595d512cbe3ee0b or a revision with the same figures.
+% Compile with: latexmk -pdf Main_Paper.tex
+% Figures use repository-relative paths. Data tables and references are inline.
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage{booktabs}
+\newcommand{\runrevision}{a9bf96392bb0e5f6608dfc78e595d512cbe3ee0b}
+\newcommand{\projectfile}[2]{\href{https://github.com/Domonyck/Manuscript-Transcript-Translator/blob/\runrevision/#1}{#2}}
+\newcommand{\scanpanel}[2]{%
+  \begin{minipage}[t]{.235\textwidth}\centering
+  \includegraphics[width=\linewidth]{#1}\par\smallskip\small #2
+  \end{minipage}}
+\begin{document}
+\title{Preserving Archival Heritage: Image Processing and Machine Translation for Historical Spanish Transcripts}
+\author{Francine Angela Elopre}
+\affiliation{\department{College of Computer Studies}\institution{Ateneo de Naga University}\city{Naga City}\country{Philippines}}
+\author{Dominique Valencia}
+\affiliation{\department{College of Computer Studies}\institution{Ateneo de Naga University}\city{Naga City}\country{Philippines}}
+
+\begin{abstract}
+Faded strokes, paper damage, and historical vocabulary complicate the transcription and translation of Spanish-language records from the Philippine-American War. This progress report evaluates a revised Python pipeline on one typewritten archival page. OpenCV flattens paper illumination, enhances faint strokes, and produces grayscale, binary, and edge images. Using identical Spanish Tesseract settings on saved midterm and revised inputs, full-page grayscale character error decreased from 7.38\% to 3.53\%, and word error decreased from 27.36\% to 15.42\%. The revised grayscale layout identified 22 lines, matching the reference count. Four Marian configurations were compared on eight labeled Spanish--English passages. Sentence translation with a glossary and four beams scored 73.222 chrF++ versus 63.975 for the passage baseline. These scores describe the calibration examples. The manuscript has a Spanish transcription and awaits an independent English reference. The results establish a revised baseline for this page and inform validation on additional typed and handwritten scans.
+\end{abstract}
+\keywords{historical Spanish, document image processing, optical character recognition, machine translation, OpenCV}
+\maketitle
+
+\section{Introduction}
+Records from the Philippine-American War (1899--1902) document events and correspondence that are difficult to recover when scans contain stains, faded ink, and unfamiliar language. The project develops a reproducible workflow from a scanned Spanish transcript to searchable text and a modern English draft for scholarly review.
+
+\textbf{RQ1} asks how preprocessing affects legibility and recognition. \textbf{RQ2} asks how thresholding and the choice of image representation affect ink separation and OCR. \textbf{RQ3} asks how accurately Spanish Tesseract transcribes the page by character error rate (CER) and word error rate (WER). \textbf{RQ4} asks how accurately the recovered text translates into English, using parallel references and expert review. The corresponding objectives are to improve scan processing, benchmark OCR, address historical vocabulary, and establish an evaluation protocol for the full workflow. Fine-tuning remains an objective contingent on sufficient reviewed parallel data.
+
+\section{Related Work}
+Boudraa et al.~\cite{boudraa} applied local contrast and multi-stage binarization to degraded documents. Khan et al.~\cite{khan} surveyed OCR for historical sources, and Li et al.~\cite{li} demonstrated transformer-based recognition for printed and handwritten text. Romero et al.~\cite{romero} examined diplomatic and modernized transcripts. Together these studies motivate retaining both grayscale detail and a binary representation, and keeping the archival transcription available separately from subsequent normalization.
+
+Domingo and Casacuberta~\cite{domingo} examined spelling normalization for historical documents. Work on low-resource translation explored pretrained models and their adaptation with parallel data~\cite{miyagawa,puranik}. The present revision adapts inference through lexical normalization and decoding trials. Its evaluation asks whether these changes help with archival vocabulary and under realistic OCR noise.
+
+\section{Research Progress Since the Midterm}
+The midterm pipeline used non-local means denoising, background normalization, CLAHE, deskewing, adaptive binarization, and a $2\times2$ morphological opening. Its original grayscale full-page run reported 9.4\% CER and 32.8\% WER. Component-based segmentation returned 28 boxes for 22 text lines, with several extra boxes arising from paper damage. Translation joined lines into long passages and toggled a starter modernization list. Its numerical translation scores used the Spanish transcription as the reference, which made those scores unsuitable for evaluating English output.
+
+The revised pipeline uses local paper whitening, contrast amplification, and isolated-pixel cleanup. It adds a Canny edge preview and uses Tesseract page layout for the typewritten scan. The revised notebook reruns OCR on saved midterm images under the same settings as the revised images. Translation now repairs hyphenated line wraps, preserves a detected English editorial heading, and tests sentence grouping, a glossary, and beam widths with paired Spanish--English examples. The Marian weights remain fixed, and manuscript-level scores require a separate English reference.
+
+\section{Methodology Implementation}
+\subsection{Data and Experimental Design}
+The study collection was obtained through coordination with the University of Nueva Caceres Museum and contains approximately 44 scans. The benchmark uses \projectfile{data/735771.png}{scan 735771.png}, an $848\times1168$ pixel typewritten page with top-margin punch holes, local paper loss, and an English editorial introduction embedded in the Spanish text. The manual Spanish transcription in \projectfile{data/ground_truth/sample.txt}{manual transcription} supplies the OCR reference. Eight separately written bilingual passages supply calibration labels for translation. Run-specific values are taken from the executed notebooks and outputs at commit \href{https://github.com/Domonyck/Manuscript-Transcript-Translator/commit/\runrevision}{\texttt{a9bf963}}.
+
+\subsection{OpenCV Processing and Edge Detection}
+The preprocessing notebook uses OpenCV 5.0.0 to convert the scan from BGR to grayscale and saves a $3\times3$ median-filtered comparison. The main whitening path retains the original grayscale samples. An elliptical closing estimates paper brightness over an odd window of approximately 3.6\% of the shorter dimension, which is 31 pixels for this scan. Gaussian smoothing uses a standard deviation of one sixth of that window. With grayscale intensity $I$ and estimated paper intensity $B$, local darkness is
+\[
+D=\max\!\left(0,\frac{255(B-I)}{\max(B,1)}\right).
+\]
+Enhanced intensity is $255-4\max(D-2,0)$ clipped to the 8-bit range. Pixels with intensities near the estimated paper background become white, and dark strokes gain contrast. Deskewing searches from $-10^\circ$ to $10^\circ$ in $0.5^\circ$ increments using the variance of horizontal ink projections. The estimated correction was $-0.5^\circ$. The grayscale output is rotated with cubic interpolation.
+
+The notebook saves global (127), Otsu, and adaptive Gaussian threshold images for visual comparison. Adaptive Gaussian uses an odd block near 4\% of the shorter dimension and $C=9$. The final binary image thresholds local contrast at 34, equivalent to an intensity cutoff of 127 after the enhancement mapping, and removes single-pixel components. The edge preview applies a $3\times3$ Gaussian blur and Canny thresholds of 30 and 90 with an L2 gradient. It keeps outlines near the binary ink mask. Grayscale and binary images supply the OCR inputs. The edge image supports visual inspection.
+
+\subsection{Recognition and Scoring}
+The recognition notebook runs Tesseract 5.3.4 with Spanish data (\texttt{spa}) and twofold cubic scaling. Automatic page layout (PSM~3) on whitened grayscale provides line boxes after empty layout lines are filtered. Both image variants share those boxes for per-line recognition (PSM~7). Each image also undergoes independent full-page OCR. The benchmark covers Tesseract on the typewritten page. Component-based segmentation and optional TrOCR remain available for handwriting experiments.
+
+CER and WER divide the minimum number of substitutions, insertions, and deletions by the reference character or word count, respectively. The notebook scores joined page text with Unicode and whitespace normalization. Relaxed scoring also removes case, accent, and punctuation distinctions. The matched experiment holds the recognizer, Spanish data, page segmentation mode, scale, and transcription fixed, changing only the saved preprocessing output.
+
+\subsection{Translation and Scoring}
+The translation notebook rejoins hyphenated continuations, protects common abbreviations during sentence splitting, and divides overlong inputs using a 128-token budget. It passes through headings that match the English editorial pattern. A logged glossary expands abbreviations such as \emph{Gral.} and \emph{EE.UU.}, modernizes selected spellings, and corrects selected OCR errors before batching translation with Marian \nolinkurl{Helsinki-NLP/opus-mt-es-en}.
+
+Four configurations vary translation unit, glossary, and beam width. The notebook computes corpus BLEU with effective order and chrF++ with character and word $n$-grams using SacreBLEU~\cite{post,popovic}. It chooses the sentence configuration with the highest calibration chrF++ and applies it to five manuscript inputs: the manual transcription and four OCR variants. The manual input helps distinguish translation problems from upstream recognition errors. The saved segments and glossary logs allow individual changes to be checked.
+
+\section{Preliminary Results}
+\begin{figure*}[t]
+  \centering
+  \scanpanel{data/735771.png}{(a) Original scan}\hfill
+  \scanpanel{outputsv2/processed_images/05_deskewed.png}{(b) Whitened grayscale}\hfill
+  \scanpanel{outputsv2/processed_images/07_final.png}{(c) Binary ink mask}\hfill
+  \scanpanel{outputsv2/processed_images/08_edges.png}{(d) Canny edge preview}
+  \caption{Original scan and revised image outputs. Grayscale retains graded stroke detail. The binary mask suppresses most paper texture, and the edge preview outlines strokes and some damage contours.}
+  \Description{Four views of the same typewritten page, from brown paper to whitened grayscale, a black-and-white ink mask, and outlined text and defects.}
+  \label{fig:pre}
+\end{figure*}
+
+\subsection{Preprocessing and Recognition}
+Figure~\ref{fig:pre} shows the change in paper texture and stroke visibility. Punch holes and some torn-paper contours survive processing. Under identical OCR settings, revised grayscale reduced strict CER by 3.85 percentage points and WER by 11.94 points. Revised binary reduced CER by 6.07 points and WER by 18.91 points. Grayscale yielded the lower error in both versions of the pipeline (Table~\ref{tab:matched}).
+
+\begin{table}[t]
+\caption{Matched full-page OCR using Tesseract \texttt{spa}, PSM~3, and $2\times$ scaling. Timings describe one execution.}
+\label{tab:matched}
+\centering\small
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Image & Processing & CER (\%) & WER (\%) & Time (s)\\
+\midrule
+Binary & Midterm & 14.44 & 50.25 & 1.294\\
+Binary & Revised & 8.37 & 31.34 & 1.272\\
+Gray & Midterm & 7.38 & 27.36 & 1.491\\
+Gray & Revised & \textbf{3.53} & \textbf{15.42} & 1.372\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The grayscale layout located 22 text lines (Figure~\ref{fig:layout}). Independent full-page OCR returned 22 lines from grayscale and 23 from binary. The English introduction wraps differently in the reference and in OCR, so count agreement provides a layout check and page-level scoring avoids that boundary mismatch. Among the four revised modes (Table~\ref{tab:ocr}, Figure~\ref{fig:ocr}), grayscale full-page OCR had the lowest strict CER. Both grayscale modes had a strict WER of 15.4\% at the reported precision. Grayscale per-line OCR had the lowest relaxed WER (8.5\%).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=.67\columnwidth]{outputsv2/recognition/line_segmentation.png}
+\caption{The revised grayscale layout locates 22 text lines on the sample page.}
+\Description{Numbered rectangles mark text lines on the scan. The row of punch holes above the body text is unboxed.}
+\label{fig:layout}
+\end{figure}
+
+\begin{table}[t]
+\caption{OCR configurations on the revised images. Errors are percentages.}
+\label{tab:ocr}
+\centering\small
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+& & \multicolumn{2}{c}{Strict} & \multicolumn{2}{c}{Relaxed}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Mode & Image & CER & WER & CER & WER\\
+\midrule
+Full page & Binary & 8.4 & 31.3 & 6.5 & 25.9\\
+Per line & Binary & 6.9 & 27.4 & 5.2 & 22.4\\
+Full page & Gray & 3.5 & 15.4 & 2.0 & 10.0\\
+Per line & Gray & 4.2 & 15.4 & 2.5 & 8.5\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{outputsv2/recognition/comparison.png}
+\caption{Strict OCR errors for full-page and per-line recognition on revised inputs.}
+\Description{Grouped bars show that both grayscale modes have lower strict errors than the corresponding binary modes.}
+\label{fig:ocr}
+\end{figure}
+
+\subsection{Translation Calibration and Manuscript Drafts}
+At four beams, changing passages to sentences raised chrF++ by 2.572 points. Adding the glossary to sentence decoding raised it by a further 6.675 points. The selected configuration scored 73.222 chrF++ and 64.654 BLEU, versus 63.975 and 48.883 for the passage baseline. With the glossary and one beam, chrF++ was 72.670 (Table~\ref{tab:mt}, Figure~\ref{fig:mt}).
+
+\begin{table}[t]
+\caption{Translation calibration scores on eight Spanish--English passages. The bold row was selected for the manuscript drafts.}
+\label{tab:mt}
+\centering\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Setting & Beams & BLEU & chrF++\\
+\midrule
+Passage & 4 & 48.883 & 63.975\\
+Sentence & 4 & 59.541 & 66.547\\
+Sentence + glossary & 1 & 62.005 & 72.670\\
+Sentence + glossary & 4 & \textbf{64.654} & \textbf{73.222}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{outputsv2/translation/comparison.png}
+\caption{Corpus chrF++ for the four translation settings on the calibration examples.}
+\Description{Four horizontal bars show scores near 64, 67, 73, and 73, with the four-beam glossary setting highest.}
+\label{fig:mt}
+\end{figure}
+
+The selected setting produced five English drafts in 1.8 seconds on the CUDA device used for the notebook run. This timing covers translation of the five text sources and excludes image preprocessing and OCR. Both the manual-transcription and grayscale full-page drafts rendered the corrected verb \emph{esclavizar} as \emph{enslave}. The grayscale OCR draft retained the corrupted flag name \emph{Tilipina}, while the manual-transcription draft rendered it as \emph{Philippine}. Both drafts contain an unresolved phrase from unclear source text. These examples show the kinds of errors requiring review. The manuscript awaits an independent English reference for page-level scoring.
+
+\section{Preliminary Discussion}
+\textbf{RQ1 and RQ2.} The lower errors for both matched inputs support the revised processing chain on this scan. The grayscale result suggests that retaining graded ink values helps Tesseract recover faint type. This is consistent with treating contrast enhancement and thresholding as distinct processing choices~\cite{boudraa}. Global, Otsu, and adaptive threshold outputs support visual inspection. OCR scores cover the selected grayscale and binary variants, so an ablation is needed to rank individual operations and thresholds.
+
+\textbf{RQ3.} Full-page grayscale is the strongest current baseline by strict CER. Its layout largely excludes damage above the text, and per-line grayscale has the lowest relaxed WER. The 22-box count and different wrapping of the English passage illustrate why line alignment requires separate validation. These results advance the OCR objective for typed material. Handwritten recognition calls for evaluation on labeled historical pages with a suitable handwriting recognizer~\cite{khan,li}.
+
+\textbf{RQ4.} The calibration gains support sentence grouping and vocabulary normalization for the tested examples and are consistent with prior work on historical spelling~\cite{domingo}. The same examples guided configuration selection, which can favor vocabulary that is represented in that set. The draft comparison shows that source correction can recover meaning and that OCR damage can still propagate to English. Independent parallel references are needed to compare glossary-based adaptation and fine-tuning of the kind explored in low-resource translation~\cite{puranik,miyagawa}.
+
+\section{Limitations and Remaining Work}
+The OCR benchmark covers one typewritten page and offers limited evidence for handwritten or more severely degraded scans. The manual reference includes an English passage and line breaks that differ from the scan. The eight labeled translation examples are calibration material. A separate archival test set, historian ratings, and reliable multi-run timing remain to be collected.
+
+Before the Final Examination, the study will:
+\begin{enumerate}
+\item Sample typed and handwritten pages across damage levels, record scan identifiers, and verify Spanish transcriptions and line boundaries against the images.
+\item Run a raw-scan baseline, preprocessing ablations, and a controlled comparison of threshold methods. Report per-page and aggregate CER/WER and analyze line detection. Evaluate handwriting recognition on labeled handwritten pages.
+\item Obtain independent English translations of held-out pages. Score both manual-transcription and OCR-to-translation routes with BLEU and chrF++, and collect expert ratings for adequacy, fluency, names, dates, and uncertain readings.
+\item Extend the glossary on development material. Compare inference-time adaptation with fine-tuning if sufficient reviewed parallel pairs are available, keeping those pairs separate from the final evaluation.
+\end{enumerate}
+
+\section{Supporting Data and Reproducibility}
+Run the preprocessing, recognition, and translation notebooks in that order with Spanish Tesseract data installed. The midterm inputs to the matched comparison are in \nolinkurl{outputs/processed_images/}. The revised figures and audit data are in \nolinkurl{outputsv2/}. The following files link to the execution revision.
+\begin{itemize}
+\item OCR: \projectfile{outputsv2/recognition/preprocessing_comparison.csv}{matched preprocessing scores} and \projectfile{outputsv2/recognition/results.csv}{recognition scores}.
+\item Calibration: \projectfile{outputsv2/translation/trials.csv}{trial scores} and \projectfile{outputsv2/translation/trial_examples.csv}{labeled examples}.
+\item Drafts and audit trail: \projectfile{outputsv2/translation/translations.csv}{drafts and glossary logs} and \projectfile{outputsv2/translation/segments.csv}{source and translated segments}.
+\end{itemize}
+
+\section{Conclusion}
+The revised workflow reduced OCR errors on the sample and generated auditable English drafts. The calibration trials favored sentence-based decoding with glossary support. Verification on additional manuscript types and against independent English references will determine how far these gains generalize.
+
+\begin{thebibliography}{10}
+\bibitem{boudraa} O. Boudraa, W. K. Hidouci, and D. Michelucci. 2017. A Robust Multi Stage Technique for Image Binarization of Degraded Historical Documents. \url{https://hal.science/hal-01858390}.
+\bibitem{domingo} Miguel Domingo and Francisco Casacuberta. 2018. Spelling Normalization of Historical Documents by Using a Machine Translation Approach. In \emph{Proceedings of EAMT}. 149--158. \url{https://aclanthology.org/2018.eamt-main.13/}.
+\bibitem{khan} A. Khan, U. Rai, S. S. Singh, Y. Yamamoto, X. G. Ibarreche, H. Meadows, and S. Gleyzer. 2024. OCR Approaches for Humanities: Applications of Artificial Intelligence/Machine Learning on Transcription and Transliteration of Historical Documents. \emph{Digital Studies in Language and Literature} 1, 1--2, 85--112. \url{https://doi.org/10.1515/dsll-2024-0013}.
+\bibitem{li} Minghao Li et al. 2023. TrOCR: Transformer-Based Optical Character Recognition with Pre-Trained Models. In \emph{Proceedings of the AAAI Conference on Artificial Intelligence} 37, 11. \url{https://doi.org/10.1609/aaai.v37i11.26538}.
+\bibitem{miyagawa} So Miyagawa. 2023. Machine Translation for Highly Low-Resource Language: A Case Study of Ainu, a Critically Endangered Indigenous Language in Northern Japan. In \emph{Proceedings of the Joint NLP4DH and IWCLUL Conference}. 120--124. \url{https://aclanthology.org/2023.nlp4dh-1.14/}.
+\bibitem{popovic} Maja Popovi\'{c}. 2017. chrF++: Words Helping Character N-grams. In \emph{Proceedings of the Second Conference on Machine Translation}. 612--618. \url{https://aclanthology.org/W17-4770/}.
+\bibitem{post} Matt Post. 2018. A Call for Clarity in Reporting BLEU Scores. In \emph{Proceedings of the Third Conference on Machine Translation: Research Papers}. 186--191. \url{https://aclanthology.org/W18-6319/}.
+\bibitem{puranik} K. Puranik, A. Hande, R. Priyadharshini, T. Durairaj, A. Sampath, K. P. Thamburaj, and B. R. Chakravarthi. 2021. Attentive Fine-Tuning of Transformers for Translation of Low-Resourced Languages @LoResMT 2021. In \emph{Proceedings of LoResMT}. 134--143.
+\bibitem{romero} V. Romero, A. H. Toselli, E. Vidal, J. A. S\'anchez, C. Alonso, and L. Marqu\'es. 2019. Modern vs Diplomatic Transcripts for Historical Handwritten Text Recognition. In \emph{Proceedings of the PatReCH Workshop}. \url{https://repositorio.iaph.es/handle/11532/329517}.
+\end{thebibliography}
+\end{document}
