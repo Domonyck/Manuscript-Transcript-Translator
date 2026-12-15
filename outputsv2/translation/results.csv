@@ -1,0 +1,6 @@
+Source text,Trial,Model,Segments
+Spanish transcription,"Sentence + glossary, beam 4",Helsinki-NLP/opus-mt-es-en,7
+Tesseract full page (grayscale),"Sentence + glossary, beam 4",Helsinki-NLP/opus-mt-es-en,8
+Tesseract full page (binarized),"Sentence + glossary, beam 4",Helsinki-NLP/opus-mt-es-en,13
+Tesseract per line (grayscale),"Sentence + glossary, beam 4",Helsinki-NLP/opus-mt-es-en,8
+Tesseract per line (binarized),"Sentence + glossary, beam 4",Helsinki-NLP/opus-mt-es-en,6

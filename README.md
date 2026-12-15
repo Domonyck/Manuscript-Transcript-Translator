@@ -5,9 +5,9 @@ Authors: Francine Angela Elopre, Dominique Valencia.
 
 The prototype takes a scanned Philippine-American War page and runs three stages:
 
-1. **Preprocessing** (OpenCV): grayscale, denoise, lighting normalization, CLAHE, deskew, thresholding, cleanup.
+1. **Preprocessing** (OpenCV): local paper whitening, stroke contrast, deskew, a binary ink mask, and an edge preview.
 2. **Text recognition**: line segmentation, then Tesseract (OCR) and TrOCR (HTR), scored with CER/WER.
-3. **Translation**: Marian `Helsinki-NLP/opus-mt-es-en`, with and without spelling modernization, scored with BLEU/chrF.
+3. **Translation**: Marian `Helsinki-NLP/opus-mt-es-en`, sentence chunking and an archival glossary calibrated on labeled examples.
 
 Each stage is one Jupyter notebook, and each reads the files the previous one saved.
 
@@ -22,14 +22,14 @@ Project Midterms/
 │   ├── preprocessing.ipynb         # Stage 1
 │   ├── text_recognitionv3.ipynb    # Stage 2 (the version that produced the reported results)
 │   └── translation.ipynb           # Stage 3
-└── outputs/                        # created automatically
+└── outputsv2/                      # created automatically
     ├── processed_images/
     ├── recognition/
     └── translation/
 ```
 
 `text_recognition.ipynb` and `text_recognitionv2.ipynb` are earlier versions; use **v3**.
-Run the notebooks from either the project root or `notebook/`; they find `data/` and `outputs/` on their own.
+Run the notebooks from either the project root or `notebook/`; they find `data/` and `outputsv2/` on their own.
 
 ## Requirements
 
@@ -65,7 +65,7 @@ One-line install:
 
 ```bash
 pip install opencv-python numpy matplotlib pillow pandas pytesseract jiwer \
-            torch transformers sentencepiece sacremoses sacrebleu notebook
+            "torch>=2.6" "transformers>=4.48,<5" sentencepiece sacremoses sacrebleu notebook
 ```
 
 The notebooks also contain `%pip install` cells that do this for you.
@@ -76,50 +76,40 @@ Internet is needed **once**, to download the models: TrOCR `microsoft/trocr-base
 ## Step-by-step
 
 ### Step 1: `preprocessing.ipynb`
-1. Make sure `data/735771.png` exists.
-2. Run all cells in order.
-3. It saves 9 images to `outputs/processed_images/`:
-   `01_gray`, `02_denoised`, `03_lighting_normalized`, `04_clahe`, `05_deskewed`, `06a_threshold_global`, `06b_threshold_otsu`, `06c_threshold_adaptive`, `07_final`.
-4. The next stage needs `05_deskewed.png` (grayscale version) and `07_final.png` (binarized version).
 
-The optional OCR check near the end is skipped automatically if Tesseract is not installed.
+Run all cells on `data/735771.png` or set `IMAGE_PATH` for another scan. Stage 2 reads
+`outputsv2/processed_images/05_deskewed.png` (whitened grayscale) and `07_final.png`
+(binary ink). Inspect `08_edges.png` for letter outlines. The original Phase 1 runs are in
+`outputs/`.
 
 ### Step 2: `text_recognitionv3.ipynb`
-1. Confirm Step 1 outputs exist, and that `data/ground_truth/sample.txt` exists (22 lines, one per manuscript line). Without it the notebook still produces text but cannot score it.
-2. Run all cells in order. It will:
-   - segment the page into text lines (Step 3 of the notebook) and print how many lines it found;
-   - run Tesseract on the full page and per line (`--psm 6` and `--psm 7`) on both image versions;
-   - run TrOCR per line on both versions;
-   - score everything against `sample.txt` (strict and relaxed CER/WER).
-3. Outputs in `outputs/recognition/`:
-   - `results.csv`, `per_line_binarized.csv`
-   - `tesseract_*__*.txt`, `trocr_per_line__*.txt` (one file per engine and image version)
-   - `lines/line_NN.png` (cropped line images)
-   - `line_segmentation.png`, `line_examples.png`, `comparison.png`
-4. **Check the line count.** On the test page it detects **28 lines for 22 real ones** (punch holes and paper damage are read as lines). When the counts differ, the notebook skips the per-line comparison but still gives page-level scores. Tuning options are in the notebook's Step 1 settings (`MIN_INK_RATIO`, `SMEAR_WIDTH_FACTOR`, `MANUAL_BOXES`).
-5. `ground_truth_TEMPLATE.txt` is only written when no ground truth is found, and it is **not** a transcription: it is Tesseract's guess for you to correct.
+
+Install Tesseract with Spanish data (`spa`), then run all cells. The bundled typewritten scan
+uses Tesseract page layout for line boxes. For handwriting, try `LINE_LAYOUT = "components"`
+and enable `RUN_HTR` to compare TrOCR. The bundled TrOCR model was trained on English handwriting.
+
+Text, line crops, and CER/WER are in `outputsv2/recognition/`. For the bundled sample,
+`preprocessing_comparison.csv` uses the same Tesseract settings for the Phase 1 and revised
+images. When you switch scans, set `GROUND_TRUTH_PATH` to the matching Spanish transcription
+and set `COMPARE_SAMPLE_BASELINE = False`.
 
 ### Step 3: `translation.ipynb`
-1. Confirm the `.txt` files from Step 2 exist in `outputs/recognition/`.
-2. Run all cells in order. Each source (the perfect transcription plus the four recognized texts) is translated twice: modernization off and on.
-3. Outputs in `outputs/translation/`:
-   - one `.txt` per source and setting (`..._modernized_off.txt`, `..._modernized_on.txt`)
-   - `results.csv` (BLEU, chrF, time), `translations.csv`, `comparison.png`
 
-## Known issues to check before trusting results
+After Stage 2, run all cells. The notebook compares passage and sentence translation, archival
+vocabulary normalization, and beam settings using eight labeled examples. It chooses a sentence
+configuration, translates each available transcription, and records the text, individual segments,
+glossary changes, and trial scores in `outputsv2/translation/`. The trials tune inference settings
+with the pretrained Marian model. Add reviewed examples and glossary entries for other collections.
 
-- **Translation reference.** In Step 1 of `translation.ipynb`, `REFERENCE_PATH` points to `data/ground_truth/sample.txt`, which is the *Spanish* transcription. BLEU and chrF are therefore computed against Spanish and are not valid translation scores. To fix this, write a human English translation (for example `data/ground_truth/sample_en.txt`) and point `REFERENCE_PATH` at it.
-- **Modernization table.** The `MODERNIZE` dictionary is only a starter list, and it changed nothing on the test page. Extend it with the period spellings found in your own pages.
-- **Long passages.** Translating one long passage makes Marian drop lines. Splitting into sentences is recommended (see the report).
-- **Typewritten test page.** The sample is typewritten, so TrOCR (trained on English handwriting) is at a disadvantage. Test on handwritten pages before generalizing.
-- **Different images.** To use another scan, change `IMAGE_PATH` in `preprocessing.ipynb` and replace `data/ground_truth/sample.txt` with a transcription of that page.
+Set `REFERENCE_PATH` to an independent English translation of the same page to enable
+manuscript-level BLEU/chrF++. Scores in `trials.csv` apply to the labeled examples.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
 | `tesseract is not installed or it's not in your PATH` | Install Tesseract and add it to PATH, or set `pytesseract.pytesseract.tesseract_cmd`. |
-| Notebook warns about language `'spa'` and falls back to `eng` | Install the Spanish data. Do **not** report results from the English fallback. |
+| Spanish language data is missing | Install `spa` and verify it with `tesseract --list-langs`. |
 | `Could not read ... 07_final.png` | Run Stage 1 first. |
 | `NO GROUND TRUTH LOADED` | Create `data/ground_truth/sample.txt`, one line per manuscript line, with accents. |
 | TrOCR or Marian fails to load | Check internet and that `torch`, `transformers`, `sentencepiece` are installed. |
