@@ -1,137 +1,148 @@
 # Preserving Archival Heritage: Spanish Manuscript to English Pipeline
 
-CSEC.303 Midterm Project, Phase 1 prototype (Ateneo de Naga University).
-Authors: Francine Angela Elopre, Dominique Valencia.
+CSEC.303 — Ateneo de Naga University  
+Francine Angela Elopre and Dominique Valencia
 
-The prototype takes a scanned Philippine-American War page and runs three stages:
+This guide covers the **improve-manuscript-pipeline-v3** final experiment and the accompanying ACM-format manuscript. The notebooks and final experiment files are from the existing v3 project; this source bundle contains the manuscript and its referenced figures, not a separate copy of the executable notebooks.
 
-1. **Preprocessing** (OpenCV): grayscale, denoise, lighting normalization, CLAHE, deskew, thresholding, cleanup.
-2. **Text recognition**: line segmentation, then Tesseract (OCR) and TrOCR (HTR), scored with CER/WER.
-3. **Translation**: Marian `Helsinki-NLP/opus-mt-es-en`, with and without spelling modernization, scored with BLEU/chrF.
+## 1. Requirements
 
-Each stage is one Jupyter notebook, and each reads the files the previous one saved.
+- Python 3.10 or newer, Jupyter Notebook, and pip.
+- Tesseract OCR 5.x, with both Spanish (spa) and English (eng) language data. The archived final run used Tesseract 5.5.0 and OpenCV 5.1.0.
+- Internet access on the first translation run to download the pretrained Helsinki-NLP/opus-mt-es-en checkpoint. The supplied historical corpus files do not need to be downloaded again.
+- CPU execution is supported (and was used for the saved final run); CUDA is optional.
 
-## Folder layout
+Install Tesseract **separately** from Python:
 
-```
-Project Midterms/
-├── data/
-│   ├── 735771.png                  # input scan
-│   └── ground_truth/sample.txt     # manual transcription, one line per manuscript line
-├── notebook/
-│   ├── preprocessing.ipynb         # Stage 1
-│   ├── text_recognitionv3.ipynb    # Stage 2 (the version that produced the reported results)
-│   └── translation.ipynb           # Stage 3
-└── outputs/                        # created automatically
-    ├── processed_images/
-    ├── recognition/
-    └── translation/
-```
-
-`text_recognition.ipynb` and `text_recognitionv2.ipynb` are earlier versions; use **v3**.
-Run the notebooks from either the project root or `notebook/`; they find `data/` and `outputs/` on their own.
-
-## Requirements
-
-### Programs
-| Program | Notes |
+| Platform | Installation |
 |---|---|
-| Python 3.10+ | With Jupyter (`pip install notebook`). |
-| **Tesseract OCR 5.x** with the **Spanish** data (`spa`) | A separate program, not a pip package. Results here used 5.3.4. |
-| GPU (optional) | TrOCR ran on CUDA in the reported results. It also works on CPU, only slower. |
+| Ubuntu/Debian | sudo apt update && sudo apt install tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng |
+| macOS (Homebrew) | brew install tesseract tesseract-lang |
+| Windows | Install Tesseract using the UB Mannheim Windows installer, including the Spanish and English languages. Add the installation directory to PATH. |
 
-Install Tesseract with Spanish data:
-- **Windows:** UB Mannheim installer; tick *Spanish* under additional language data. If Python cannot find it, uncomment the `tesseract_cmd` line in Step 1 of the recognition notebook.
-- **macOS:** `brew install tesseract tesseract-lang`
-- **Ubuntu/Debian:** `sudo apt install tesseract-ocr tesseract-ocr-spa`
+Verify from a terminal:
 
-Check it with `tesseract --list-langs`; `spa` must be listed.
+    tesseract --version
+    tesseract --list-langs
 
-### Python libraries
-| Library | Used for | Stage |
-|---|---|---|
-| `opencv-python` | all image processing (results used OpenCV 5.0.0) | 1, 2 |
-| `numpy` | image arrays | 1, 2, 3 |
-| `matplotlib` | figures | 1, 2, 3 |
-| `pytesseract` | Python wrapper for Tesseract | 1 (optional check), 2 |
-| `pillow` | line cropping | 2 |
-| `pandas` | result tables and CSVs | 2, 3 |
-| `jiwer` | CER and WER | 2 |
-| `torch`, `transformers` | TrOCR and Marian models | 2, 3 |
-| `sentencepiece`, `sacremoses` | Marian tokenizer | 3 |
-| `sacrebleu` | BLEU and chrF | 3 |
+The language list must contain both spa and eng. On Windows, if Tesseract is not on PATH, configure pytesseract.pytesseract.tesseract_cmd in the recognition notebook using the commented example.
 
-One-line install:
+## 2. Python environment
 
-```bash
-pip install opencv-python numpy matplotlib pillow pandas pytesseract jiwer \
-            torch transformers sentencepiece sacremoses sacrebleu notebook
-```
+Open a terminal in an existing local copy of the v3 project (the directory containing notebook/, data/, and outputs/). Create an isolated virtual environment:
 
-The notebooks also contain `%pip install` cells that do this for you.
+    python -m venv .venv
 
-### Internet and disk
-Internet is needed **once**, to download the models: TrOCR `microsoft/trocr-base-handwritten` (about 1.3 GB) and Marian `Helsinki-NLP/opus-mt-es-en` (about 300 MB).
+Activate it:
 
-## Step-by-step
+- Linux/macOS: source .venv/bin/activate
+- Windows PowerShell: .\.venv\Scripts\Activate.ps1
 
-### Step 1: `preprocessing.ipynb`
-1. Make sure `data/735771.png` exists.
-2. Run all cells in order.
-3. It saves 9 images to `outputs/processed_images/`:
-   `01_gray`, `02_denoised`, `03_lighting_normalized`, `04_clahe`, `05_deskewed`, `06a_threshold_global`, `06b_threshold_otsu`, `06c_threshold_adaptive`, `07_final`.
-4. The next stage needs `05_deskewed.png` (grayscale version) and `07_final.png` (binarized version).
+Install the Python requirements:
 
-The optional OCR check near the end is skipped automatically if Tesseract is not installed.
+    python -m pip install --upgrade pip
+    python -m pip install notebook opencv-python numpy matplotlib pillow pandas pytesseract jiwer "torch>=2.6" "transformers>=4.48,<5" sentencepiece sacremoses sacrebleu langdetect
 
-### Step 2: `text_recognitionv3.ipynb`
-1. Confirm Step 1 outputs exist, and that `data/ground_truth/sample.txt` exists (22 lines, one per manuscript line). Without it the notebook still produces text but cannot score it.
-2. Run all cells in order. It will:
-   - segment the page into text lines (Step 3 of the notebook) and print how many lines it found;
-   - run Tesseract on the full page and per line (`--psm 6` and `--psm 7`) on both image versions;
-   - run TrOCR per line on both versions;
-   - score everything against `sample.txt` (strict and relaxed CER/WER).
-3. Outputs in `outputs/recognition/`:
-   - `results.csv`, `per_line_binarized.csv`
-   - `tesseract_*__*.txt`, `trocr_per_line__*.txt` (one file per engine and image version)
-   - `lines/line_NN.png` (cropped line images)
-   - `line_segmentation.png`, `line_examples.png`, `comparison.png`
-4. **Check the line count.** On the test page it detects **28 lines for 22 real ones** (punch holes and paper damage are read as lines). When the counts differ, the notebook skips the per-line comparison but still gives page-level scores. Tuning options are in the notebook's Step 1 settings (`MIN_INK_RATIO`, `SMEAR_WIDTH_FACTOR`, `MANUAL_BOXES`).
-5. `ground_truth_TEMPLATE.txt` is only written when no ground truth is found, and it is **not** a transcription: it is Tesseract's guess for you to correct.
+The notebooks also have dependency installation cells. Use the same Python kernel for every stage. Exact OCR and translation results can vary with package/model versions, language data, and platform.
 
-### Step 3: `translation.ipynb`
-1. Confirm the `.txt` files from Step 2 exist in `outputs/recognition/`.
-2. Run all cells in order. Each source (the perfect transcription plus the four recognized texts) is translated twice: modernization off and on.
-3. Outputs in `outputs/translation/`:
-   - one `.txt` per source and setting (`..._modernized_off.txt`, `..._modernized_on.txt`)
-   - `results.csv` (BLEU, chrF, time), `translations.csv`, `comparison.png`
+## 3. Required inputs
 
-## Known issues to check before trusting results
+The project root should contain:
 
-- **Translation reference.** In Step 1 of `translation.ipynb`, `REFERENCE_PATH` points to `data/ground_truth/sample.txt`, which is the *Spanish* transcription. BLEU and chrF are therefore computed against Spanish and are not valid translation scores. To fix this, write a human English translation (for example `data/ground_truth/sample_en.txt`) and point `REFERENCE_PATH` at it.
-- **Modernization table.** The `MODERNIZE` dictionary is only a starter list, and it changed nothing on the test page. Extend it with the period spellings found in your own pages.
-- **Long passages.** Translating one long passage makes Marian drop lines. Splitting into sentences is recommended (see the report).
-- **Typewritten test page.** The sample is typewritten, so TrOCR (trained on English handwriting) is at a disadvantage. Test on handwritten pages before generalizing.
-- **Different images.** To use another scan, change `IMAGE_PATH` in `preprocessing.ipynb` and replace `data/ground_truth/sample.txt` with a transcription of that page.
+    data/
+      735771.png
+      Scan_20250423.png
+      Scan_20250426.png
+      historical_spanish/
+        period_word_frequencies.tsv
+        translation_calibration.csv
+        build_lexicon.py
+        README.md
+    notebook/
+      final_settings.py
+      preprocessing.ipynb
+      text_recognitionv3.ipynb
+      translation.ipynb
 
-## Troubleshooting
+The historical vocabulary and aligned pairs are already included in v3; use the existing files to reproduce the experiment. They are based on José Rizal's Noli me tángere and El Filibusterismo and Charles E. Derbyshire's published English translations. To regenerate the vocabulary (optional, requires internet), run:
 
-| Problem | Fix |
-|---|---|
-| `tesseract is not installed or it's not in your PATH` | Install Tesseract and add it to PATH, or set `pytesseract.pytesseract.tesseract_cmd`. |
-| Notebook warns about language `'spa'` and falls back to `eng` | Install the Spanish data. Do **not** report results from the English fallback. |
-| `Could not read ... 07_final.png` | Run Stage 1 first. |
-| `NO GROUND TRUTH LOADED` | Create `data/ground_truth/sample.txt`, one line per manuscript line, with accents. |
-| TrOCR or Marian fails to load | Check internet and that `torch`, `transformers`, `sentencepiece` are installed. |
-| TrOCR is slow | Use a GPU, or set `HTR_MODEL = "microsoft/trocr-small-handwritten"`. |
+    python data/historical_spanish/build_lexicon.py
 
-## Citing the LaTeX report
+See data/historical_spanish/README.md for source edition IDs, provenance, hashes, and details. Rebuilding the lexicon is not necessary to run the notebooks.
 
-`main.tex` is the project report and `references.bib` holds the same eight references. `main.tex` currently uses an inline `thebibliography`. To use the `.bib` file instead, replace that block with:
+## 4. Execute the notebooks
 
-```latex
-\bibliographystyle{IEEEtran}
-\bibliography{references}
-```
+Before rerunning, make a backup of outputs/Final Translation/ if you wish to retain the archived results. Running the notebooks writes new results to that folder.
 
-then run `pdflatex`, `bibtex`, `pdflatex`, `pdflatex`.
+Start Jupyter from the project root:
+
+    python -m notebook
+
+Open and run **all cells** of each notebook in this order:
+
+1. **notebook/preprocessing.ipynb** — processes the three scan images with grayscale conversion, illumination correction, contrast enhancement, deskewing, global/Otsu/adaptive thresholding, final binarization and edge detection.
+2. **notebook/text_recognitionv3.ipynb** — uses Tesseract spa+eng with the historical word list, four full-page and two line-based OCR candidates. It records confidence and coverage and chooses a primary full-page candidate.
+3. **notebook/translation.ipynb** — calibrates the pretrained Marian model on eight aligned literary passages, translates all OCR candidates, retains already-English segments as recognized, and saves the primary and alternative drafts.
+
+Use the same kernel configuration and scan selection throughout. The shared final_settings.py defaults to all three pages. For a smaller run, set MANUSCRIPT_PAGES before launching Jupyter, e.g.:
+
+Linux/macOS:
+
+    export MANUSCRIPT_PAGES=735771,Scan_20250423
+    python -m notebook
+
+Windows PowerShell:
+
+    $env:MANUSCRIPT_PAGES = "735771,Scan_20250423"
+    python -m notebook
+
+The accepted IDs are 735771, Scan_20250423, and Scan_20250426. Keep the setting identical for all three stages. A subset rerun may overwrite aggregate CSV summaries with only that subset; use a separate local copy if preserving the full experiment.
+
+For the archived v3 settings, retain RUN_HTR=False and USE_REFERENCE=False. No ground-truth graph or page-level reference score is generated in the default final run. The optional MANUSCRIPT_MT_MODEL setting overrides the model checkpoint; leave it unset to reproduce the default model.
+
+## 5. Locate the results
+
+    outputs/Final Translation/
+      735771/
+        processed_images/
+        recognition/
+        translation/
+          primary_english.txt
+      Scan_20250423/
+        processed_images/
+        recognition/
+        translation/
+          primary_english.txt
+      Scan_20250426/
+        processed_images/
+        recognition/
+        translation/
+          primary_english.txt
+      historical_spanish_user_words.txt
+      historical_calibration_trials.csv
+      historical_calibration_examples.csv
+      recognition_summary.csv
+      translation_summary.csv
+
+For each page, open translation/primary_english.txt for the selected draft, translation/translations.csv for alternatives, translation/segments.csv for segment evidence, and recognition/results.csv for OCR diagnostics. The saved visual archives for the added scans can be extracted into the corresponding page folder; rerunning preprocessing recreates all PNGs directly. The earlier v2 results remain in outputsv2 (Preliminary Experimental Results)/ and are not the final v3 output directory.
+
+The selected OCR confidence values (89.20, 91.96, and 67.93) are diagnostics rather than measured recognition accuracy. The historical BLEU and chrF++ scores are calibration metrics on eight literary passages, not translations of the archival pages. Human review of names, damaged words, dates, and historical meaning is required, particularly for Scan_20250426.
+
+## 6. Compile the research manuscript
+
+The manuscript uses the official ACM acmart class, sigconf proceedings layout, nonacm mode for an unpublished course paper. Install a current TeX distribution (TeX Live Full, MacTeX, or MiKTeX with acmart and its dependencies, including fonts and ACM-Reference-Format.bst). Alternatively, use Overleaf by uploading the source ZIP contents.
+
+Place Main_Paper_Revised.tex and references.bib in the v3 project root, or extract Final_Manuscript_Source.zip into a standalone directory. The bundle preserves the real figure paths relative to its root. Do not rename the data/ or outputs/Final Translation/ directories.
+
+Compile from that directory:
+
+    latexmk -pdf Main_Paper_Revised.tex
+
+If latexmk is unavailable:
+
+    pdflatex Main_Paper_Revised.tex
+    bibtex Main_Paper_Revised
+    pdflatex Main_Paper_Revised.tex
+    pdflatex Main_Paper_Revised.tex
+
+The compiled file will be Main_Paper_Revised.pdf. The delivered Main_Paper_Final.pdf is the precompiled final paper. All figures reference the original or processed v3 PNGs, including the exact space in the Final Translation folder name. The source ZIP contains only the figures needed to typeset the manuscript, related source files, and this README; use your existing v3 project for running the experimental notebooks.
