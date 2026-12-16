@@ -61,3 +61,5 @@ By default each notebook runs all three pages. To limit a run, set `MANUSCRIPT_P
 ## Reproducibility
 
 The original manuscript report (`Main_Paper_Revised.tex`, `Main Paper.pdf`) and preliminary outputs are retained; the present branch changes the notebook and final experimental outputs only. See `data/historical_spanish/README.md` for exact corpus provenance.
+
+For convenient GitHub delivery, the complete generated visual evidence for the two new scans is kept in lossless per-scan ZIP files, with final binarized and outline PNG previews directly browsable. Each scan's line-crop/segmentation evidence is also archived; see [Final Translation outputs](outputs/Final%20Translation/README.md) for extraction and results. Rerunning writes all intermediate PNGs directly.

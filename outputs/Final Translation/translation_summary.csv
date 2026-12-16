@@ -1,0 +1,19 @@
+Source text,Trial,Model,Segments,English segments retained,Reference used,Primary source,Page
+Tesseract full page (grayscale),Sentence baseline,Helsinki-NLP/opus-mt-es-en,8,1,False,True,735771
+Tesseract full page (binarized),Sentence baseline,Helsinki-NLP/opus-mt-es-en,6,1,False,False,735771
+Tesseract full page (raw_grayscale),Sentence baseline,Helsinki-NLP/opus-mt-es-en,9,1,False,False,735771
+Tesseract full page (lighting_normalized),Sentence baseline,Helsinki-NLP/opus-mt-es-en,8,1,False,False,735771
+Tesseract per line (grayscale),Sentence baseline,Helsinki-NLP/opus-mt-es-en,8,1,False,False,735771
+Tesseract per line (binarized),Sentence baseline,Helsinki-NLP/opus-mt-es-en,6,1,False,False,735771
+Tesseract full page (grayscale),Sentence baseline,Helsinki-NLP/opus-mt-es-en,7,2,False,False,Scan_20250423
+Tesseract full page (binarized),Sentence baseline,Helsinki-NLP/opus-mt-es-en,8,2,False,False,Scan_20250423
+Tesseract full page (raw_grayscale),Sentence baseline,Helsinki-NLP/opus-mt-es-en,6,2,False,True,Scan_20250423
+Tesseract full page (lighting_normalized),Sentence baseline,Helsinki-NLP/opus-mt-es-en,6,2,False,False,Scan_20250423
+Tesseract per line (grayscale),Sentence baseline,Helsinki-NLP/opus-mt-es-en,5,1,False,False,Scan_20250423
+Tesseract per line (binarized),Sentence baseline,Helsinki-NLP/opus-mt-es-en,5,1,False,False,Scan_20250423
+Tesseract full page (grayscale),Sentence baseline,Helsinki-NLP/opus-mt-es-en,10,1,False,False,Scan_20250426
+Tesseract full page (binarized),Sentence baseline,Helsinki-NLP/opus-mt-es-en,9,1,False,False,Scan_20250426
+Tesseract full page (raw_grayscale),Sentence baseline,Helsinki-NLP/opus-mt-es-en,10,1,False,True,Scan_20250426
+Tesseract full page (lighting_normalized),Sentence baseline,Helsinki-NLP/opus-mt-es-en,11,1,False,False,Scan_20250426
+Tesseract per line (grayscale),Sentence baseline,Helsinki-NLP/opus-mt-es-en,3,1,False,False,Scan_20250426
+Tesseract per line (binarized),Sentence baseline,Helsinki-NLP/opus-mt-es-en,7,3,False,False,Scan_20250426

@@ -1,0 +1,7 @@
+Source text,Trial,Model,Segments,English segments retained,Reference used,Primary source
+Tesseract full page (grayscale),Sentence baseline,Helsinki-NLP/opus-mt-es-en,7,2,False,False
+Tesseract full page (binarized),Sentence baseline,Helsinki-NLP/opus-mt-es-en,8,2,False,False
+Tesseract full page (raw_grayscale),Sentence baseline,Helsinki-NLP/opus-mt-es-en,6,2,False,True
+Tesseract full page (lighting_normalized),Sentence baseline,Helsinki-NLP/opus-mt-es-en,6,2,False,False
+Tesseract per line (grayscale),Sentence baseline,Helsinki-NLP/opus-mt-es-en,5,1,False,False
+Tesseract per line (binarized),Sentence baseline,Helsinki-NLP/opus-mt-es-en,5,1,False,False

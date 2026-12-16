@@ -1,0 +1,7 @@
+Engine,Type,Input image,Lines read,Characters,Reference used,OCR mean word confidence,Time (s),Language / model,Primary candidate
+Tesseract full page,OCR,binarized,55,2145,False,51.77,6.16,Tesseract 'spa+eng',False
+Tesseract per line,OCR,binarized,17,647,False,,10.99,Tesseract 'spa+eng',False
+Tesseract full page,OCR,grayscale,48,2059,False,62.04,6.82,Tesseract 'spa+eng',False
+Tesseract per line,OCR,grayscale,17,507,False,,11.83,Tesseract 'spa+eng',False
+Tesseract full page,OCR,raw_grayscale,46,2022,False,67.93,6.68,Tesseract 'spa+eng',True
+Tesseract full page,OCR,lighting_normalized,54,2294,False,67.11,6.93,Tesseract 'spa+eng',False

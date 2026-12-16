@@ -1,0 +1,5 @@
+Trial,BLEU,chrF++,Time (s),Used for pages
+Passage baseline,21.044,46.448,15.889,False
+Sentence baseline,21.295,46.951,10.139,True
+"Sentence + glossary, beam 1",20.714,46.621,5.348,False
+"Sentence + glossary, beam 4",19.72,46.238,9.216,False
